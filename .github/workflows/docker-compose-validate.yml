@@ -1,0 +1,67 @@
+name: Docker Compose validate
+
+# Runs `docker compose config --quiet` on every Compose file found under a path. If the file sits next to a
+# `.env.example` (name configurable), that file is passed as --env-file so variables without a default resolve.
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            search-path:
+                description: "Directory searched recursively for Compose files"
+                type: string
+                default: "."
+            file-patterns:
+                description: "Space-separated file name patterns of Compose files"
+                type: string
+                default: "docker-compose.y*ml compose.y*ml"
+            env-file-name:
+                description: "Env file looked up next to each Compose file; empty disables it"
+                type: string
+                default: ".env.example"
+            require-files:
+                description: "Fail when no Compose file is found"
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Validate Compose files
+              env:
+                  SEARCH_PATH: ${{ inputs.search-path }}
+                  PATTERNS: ${{ inputs.file-patterns }}
+                  ENV_NAME: ${{ inputs.env-file-name }}
+                  REQUIRE: ${{ inputs.require-files }}
+              run: |
+                  expr=()
+                  set -f
+                  for pattern in $PATTERNS; do
+                      if [ ${#expr[@]} -gt 0 ]; then expr+=(-o); fi
+                      expr+=(-name "$pattern")
+                  done
+                  set +f
+                  found=0
+                  while IFS= read -r file; do
+                      found=1
+                      dir=$(dirname "$file")
+                      echo "Validating $file"
+                      if [ -n "$ENV_NAME" ] && [ -f "$dir/$ENV_NAME" ]; then
+                          docker compose --env-file "$dir/$ENV_NAME" -f "$file" config --quiet
+                      else
+                          docker compose -f "$file" config --quiet
+                      fi
+                  done < <(find "$SEARCH_PATH" -type f \( "${expr[@]}" \) | sort)
+                  if [ "$found" -eq 0 ]; then
+                      if [ "$REQUIRE" = "true" ]; then
+                          echo "::error::No Compose file found under $SEARCH_PATH"
+                          exit 1
+                      fi
+                      echo "No Compose files found under $SEARCH_PATH, nothing to validate"
+                  fi

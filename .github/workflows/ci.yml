@@ -1,5 +1,8 @@
 name: CI
 
+# The library tests itself: every reusable workflow is called here against the fixtures in tests/fixtures/.
+# `lint-test` is a gate over the other checks, so the required check name stays `lint-test` whatever they are.
+
 on:
     pull_request:
         branches: [main]
@@ -11,15 +14,47 @@ permissions:
     contents: read
 
 jobs:
-    lint-test:
+    yaml-lint:
+        uses: ./.github/workflows/yaml-lint.yml
+
+    actionlint:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
 
             - uses: astral-sh/setup-uv@v7
-
-            - name: YAML lint
-              run: uvx yamllint --strict .
+              with:
+                  enable-cache: false
 
             - name: Workflow lint (actionlint)
               run: uvx --from actionlint-py actionlint
+
+    opentofu-validate:
+        uses: ./.github/workflows/opentofu-validate.yml
+        with:
+            format-path: tests/fixtures/tofu
+            working-directories: tests/fixtures/tofu
+            env: TF_VAR_example=ci-only
+
+    docker-compose-validate:
+        uses: ./.github/workflows/docker-compose-validate.yml
+        with:
+            search-path: tests/fixtures/compose
+            require-files: true
+
+    # This repo has no branch rules of its own, so the glob accepts every branch; it still runs the real logic.
+    source-branch:
+        if: github.event_name == 'pull_request'
+        uses: ./.github/workflows/source-branch.yml
+        with:
+            allowed-sources: "*"
+
+    lint-test:
+        if: always()
+        needs: [yaml-lint, actionlint, opentofu-validate, docker-compose-validate, source-branch]
+        runs-on: ubuntu-latest
+        steps:
+            - name: All checks passed
+              env:
+                  NEEDS: ${{ toJSON(needs) }}
+              run: jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"

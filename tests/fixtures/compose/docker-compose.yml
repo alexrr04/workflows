@@ -1,0 +1,6 @@
+# Fixture for the docker-compose-validate self-test: needs the variable from .env.example to resolve.
+services:
+    web:
+        image: nginx:1.27.3
+        ports:
+            - "${WEB_PORT:?set WEB_PORT}:80"

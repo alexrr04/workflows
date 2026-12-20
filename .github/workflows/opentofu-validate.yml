@@ -1,0 +1,62 @@
+name: OpenTofu validate
+
+# Checks OpenTofu code without credentials: `tofu fmt -check` and, for each working directory, `tofu init
+# -backend=false` followed by `tofu validate`. Providers are downloaded but no backend or state is touched.
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            format-path:
+                description: "Directory checked recursively with `tofu fmt -check`"
+                type: string
+                default: "."
+            working-directories:
+                description: "Newline-separated directories to init and validate"
+                type: string
+                default: "."
+            tofu-version:
+                description: "OpenTofu version; empty uses the latest"
+                type: string
+                default: ""
+            env:
+                description: >-
+                    Newline-separated KEY=VALUE lines exported for the validate step, for example dummy
+                    TF_VAR_* values for variables without a default. Not for secrets.
+                type: string
+                default: ""
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: opentofu/setup-opentofu@v2
+              with:
+                  tofu_version: ${{ inputs.tofu-version || 'latest' }}
+
+            - name: Format
+              env:
+                  FORMAT_PATH: ${{ inputs.format-path }}
+              run: tofu fmt -check -recursive "$FORMAT_PATH"
+
+            - name: Export extra environment
+              if: inputs.env != ''
+              env:
+                  EXTRA_ENV: ${{ inputs.env }}
+              run: printf '%s\n' "$EXTRA_ENV" >> "$GITHUB_ENV"
+
+            - name: Init and validate
+              env:
+                  DIRECTORIES: ${{ inputs.working-directories }}
+              run: |
+                  while IFS= read -r dir; do
+                      [ -n "$dir" ] || continue
+                      echo "::group::Validating $dir"
+                      (cd "$dir" && tofu init -backend=false -input=false && tofu validate)
+                      echo "::endgroup::"
+                  done <<< "$DIRECTORIES"

@@ -34,10 +34,34 @@ hand. Only the owner creates tags.
 
 ## Catalogue
 
-See [`.github/workflows/`](.github/workflows). The table is filled in as workflows are added.
+Every workflow documents its inputs in the header comment of its file in
+[`.github/workflows/`](.github/workflows).
 
-| Workflow | What it does | Used by |
-| -------- | ------------ | ------- |
+| Workflow | What it does | Main inputs | Used by |
+| -------- | ------------ | ----------- | ------- |
+| `source-branch.yml` | Only allowed branches may open a PR into the protected branch | `allowed-sources`, `target-branch` | homelab (pending) |
+| `yaml-lint.yml` | `yamllint` over a path, using the repo's own config | `path`, `strict`, `config-file`, `yamllint-version` | homelab (pending) |
+| `opentofu-validate.yml` | `tofu fmt -check`, then `init -backend=false` and `validate` | `format-path`, `working-directories`, `tofu-version`, `env` | homelab (pending) |
+| `docker-compose-validate.yml` | `docker compose config` on every Compose file, with its `.env.example` | `search-path`, `file-patterns`, `env-file-name`, `require-files` | homelab (pending) |
+
+Not here on purpose: workflows that only make sense in one repo (for example homelab's Minecraft update watcher and
+client pack publisher, or its self-hosted `tofu-plan`) stay in that repo.
+
+### Keeping a required check name
+
+A called workflow is reported as `<caller job> / <called job>`. If a ruleset already requires a name such as
+`lint-test`, keep that name with a small gate job that depends on the calls (see `ci.yml` in this repo):
+
+```yaml
+lint-test:
+    if: always()
+    needs: [yaml-lint, opentofu-validate]
+    runs-on: ubuntu-latest
+    steps:
+        - env:
+              NEEDS: ${{ toJSON(needs) }}
+          run: jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+```
 
 ## Contributing
 
