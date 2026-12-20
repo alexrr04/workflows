@@ -1,0 +1,18 @@
+# Action version bumps arrive as PRs into develop; merge = approval.
+version: 2
+updates:
+    - package-ecosystem: github-actions
+      directory: /
+      target-branch: develop
+      open-pull-requests-limit: 3
+      schedule:
+          interval: weekly
+          day: monday
+          time: "07:00"
+          timezone: Europe/Madrid
+      cooldown:
+          default-days: 7
+      groups:
+          actions:
+              patterns: ["*"]
+              update-types: [minor, patch]
