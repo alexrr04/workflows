@@ -3,8 +3,10 @@
 A library of reusable GitHub Actions workflows. Instead of copying the same CI YAML into every repository, a repo
 calls the shared workflow from here and only states what is specific to it.
 
-> The repository is **private**. For other private repos to use it, set
-> *Settings -> Actions -> General -> Access* to **Accessible from repositories owned by the user**.
+> The repository is **public**, so repos of any owner (including the `idontknowmoney` organisation) can call it. It
+> must stay free of secrets and of anything repo-specific. If it ever goes private again, set
+> *Settings -> Actions -> General -> Access* to **Accessible from repositories owned by the user**; organisation
+> repos could then no longer use it.
 
 ## Using a workflow
 
