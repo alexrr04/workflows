@@ -1,0 +1,30 @@
+name: Markdown lint
+
+# markdownlint over Markdown files, using the repository's own `.markdownlint*` config unless `config` is given.
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            globs:
+                description: "Newline-separated glob patterns of the files to lint"
+                type: string
+                default: "**/*.md"
+            config:
+                description: "markdownlint config file; empty uses the repository's default discovery"
+                type: string
+                default: ""
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: DavidAnson/markdownlint-cli2-action@v20
+              with:
+                  globs: ${{ inputs.globs }}
+                  config: ${{ inputs.config }}

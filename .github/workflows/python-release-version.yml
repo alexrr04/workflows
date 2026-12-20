@@ -1,0 +1,52 @@
+name: Python release version
+
+# Release guard for a PR from `release/X.Y.Z`: the branch name must match the version in pyproject.toml and the tag
+# `vX.Y.Z` must not exist yet. Call it from a job that only runs for release PRs, for example:
+#
+#   release-version:
+#       if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/')
+#       uses: alexrr04/workflows/.github/workflows/python-release-version.yml@v1
+#
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            pyproject-path:
+                description: "Path of the pyproject.toml holding [project].version"
+                type: string
+                default: pyproject.toml
+            head-ref:
+                description: "Branch to check, as `release/X.Y.Z`; defaults to the pull request's source branch"
+                type: string
+                default: ""
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Release branch name must match the version in pyproject.toml
+              env:
+                  HEAD_REF: ${{ inputs.head-ref || github.head_ref }}
+                  PYPROJECT: ${{ inputs.pyproject-path }}
+              run: |
+                  expected="${HEAD_REF#release/}"
+                  actual=$(python3 - "$PYPROJECT" <<'PY'
+                  import sys, tomllib
+                  print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])
+                  PY
+                  )
+                  if [ "$expected" != "$actual" ]; then
+                      echo "::error::Branch '$HEAD_REF' expects version $expected but $PYPROJECT has $actual"
+                      exit 1
+                  fi
+                  if git ls-remote --exit-code --tags origin "refs/tags/v$actual" > /dev/null 2>&1; then
+                      echo "::error::Tag v$actual already exists; bump the version"
+                      exit 1
+                  fi
+                  echo "OK: releasing $actual"

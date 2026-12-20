@@ -16,3 +16,7 @@ __pycache__/
 *.tfplan
 *.tfvars
 crash.log
+
+# Rust build output (test fixtures)
+target/
+node_modules/

@@ -42,6 +42,40 @@ jobs:
             search-path: tests/fixtures/compose
             require-files: true
 
+    python-ci:
+        uses: ./.github/workflows/python-ci.yml
+        with:
+            working-directory: tests/fixtures/python
+            extra-commands: uv run python -c "import fixture_pkg"
+
+    python-release-version:
+        uses: ./.github/workflows/python-release-version.yml
+        with:
+            pyproject-path: tests/fixtures/python/pyproject.toml
+            head-ref: release/0.1.0
+
+    node-ci:
+        uses: ./.github/workflows/node-ci.yml
+        with:
+            working-directory: tests/fixtures/node
+            commands: pnpm check
+
+    rust-ci:
+        uses: ./.github/workflows/rust-ci.yml
+        with:
+            working-directory: tests/fixtures/rust
+            msrv: "1.85.0"
+
+    markdown-lint:
+        uses: ./.github/workflows/markdown-lint.yml
+        with:
+            globs: tests/fixtures/markdown/**/*.md
+
+    reuse-compliance:
+        uses: ./.github/workflows/reuse-compliance.yml
+        with:
+            root: tests/fixtures/reuse
+
     # This repo has no branch rules of its own, so the glob accepts every branch; it still runs the real logic.
     source-branch:
         if: github.event_name == 'pull_request'
@@ -59,7 +93,19 @@ jobs:
 
     lint-test:
         if: always()
-        needs: [yaml-lint, actionlint, opentofu-validate, docker-compose-validate, source-branch, version-format]
+        needs:
+            - yaml-lint
+            - actionlint
+            - opentofu-validate
+            - docker-compose-validate
+            - python-ci
+            - python-release-version
+            - node-ci
+            - rust-ci
+            - markdown-lint
+            - reuse-compliance
+            - source-branch
+            - version-format
         runs-on: ubuntu-latest
         steps:
             - name: All checks passed

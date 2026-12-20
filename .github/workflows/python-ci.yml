@@ -1,0 +1,76 @@
+name: Python CI
+
+# uv project checks: `uv sync`, `ruff check`, `ruff format --check`, `pytest`, plus optional extra commands (for
+# example `uv run lint-imports`). Python itself comes from the project (`.python-version` / `requires-python`)
+# unless `python-version` is given. The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            working-directory:
+                description: "Directory of the uv project"
+                type: string
+                default: "."
+            python-version:
+                description: "Python version; empty lets uv pick it from the project"
+                type: string
+                default: ""
+            sync-args:
+                description: "Arguments for `uv sync`"
+                type: string
+                default: "--locked --all-extras"
+            ruff:
+                description: "Run `ruff check` and `ruff format --check`"
+                type: boolean
+                default: true
+            pytest:
+                description: "Run `pytest`"
+                type: boolean
+                default: true
+            extra-commands:
+                description: "Commands run after ruff and before pytest, one per line (e.g. `uv run lint-imports`)"
+                type: string
+                default: ""
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: ${{ inputs.working-directory }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: astral-sh/setup-uv@v7
+              with:
+                  enable-cache: true
+                  cache-dependency-glob: ${{ inputs.working-directory }}/uv.lock
+                  python-version: ${{ inputs.python-version }}
+
+            - name: Install dependencies
+              env:
+                  SYNC_ARGS: ${{ inputs.sync-args }}
+              run: |
+                  read -ra args <<< "$SYNC_ARGS"
+                  uv sync "${args[@]}"
+
+            - name: Ruff lint
+              if: inputs.ruff
+              run: uv run ruff check .
+
+            - name: Ruff format
+              if: inputs.ruff
+              run: uv run ruff format --check .
+
+            - name: Extra commands
+              if: inputs.extra-commands != ''
+              env:
+                  EXTRA: ${{ inputs.extra-commands }}
+              run: bash -euo pipefail -c "$EXTRA"
+
+            - name: Tests
+              if: inputs.pytest
+              run: uv run pytest

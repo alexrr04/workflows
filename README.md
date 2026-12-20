@@ -39,10 +39,16 @@ Every workflow documents its inputs in the header comment of its file in
 
 | Workflow | What it does | Main inputs | Used by |
 | -------- | ------------ | ----------- | ------- |
-| `source-branch.yml` | Only allowed branches may open a PR into the protected branch | `allowed-sources`, `target-branch` | homelab (pending) |
-| `yaml-lint.yml` | `yamllint` over a path, using the repo's own config | `path`, `strict`, `config-file`, `yamllint-version` | homelab (pending) |
-| `opentofu-validate.yml` | `tofu fmt -check`, then `init -backend=false` and `validate` | `format-path`, `working-directories`, `tofu-version`, `env` | homelab (pending) |
-| `docker-compose-validate.yml` | `docker compose config` on every Compose file, with its `.env.example` | `search-path`, `file-patterns`, `env-file-name`, `require-files` | homelab (pending) |
+| `source-branch.yml` | Only allowed branches may open a PR into the protected branch | `allowed-sources`, `target-branch` | homelab |
+| `yaml-lint.yml` | `yamllint` over a path, using the repo's own config | `path`, `strict`, `config-file`, `yamllint-version` | homelab |
+| `opentofu-validate.yml` | `tofu fmt -check`, then `init -backend=false` and `validate` | `format-path`, `working-directories`, `tofu-version`, `env` | homelab |
+| `docker-compose-validate.yml` | `docker compose config` on every Compose file, with its `.env.example` | `search-path`, `file-patterns`, `env-file-name`, `require-files` | homelab |
+| `python-ci.yml` | uv project: `uv sync`, ruff lint and format, optional extra commands, pytest | `working-directory`, `python-version`, `sync-args`, `ruff`, `pytest`, `extra-commands` | - |
+| `python-release-version.yml` | `release/X.Y.Z` branch must match `pyproject.toml` and the tag must be free | `pyproject-path`, `head-ref` | - |
+| `node-ci.yml` | pnpm: frozen install, then your commands | `commands`, `working-directory`, `node-version`, `pnpm-version` | - |
+| `rust-ci.yml` | `fmt`, `clippy -D warnings`, `test`, optional MSRV job | `package`, `working-directory`, `toolchain`, `msrv`, `locked` | - |
+| `markdown-lint.yml` | markdownlint over Markdown files | `globs`, `config` | - |
+| `reuse-compliance.yml` | REUSE licensing check (`reuse lint`) | `root` | - |
 
 Not here on purpose: workflows that only make sense in one repo (for example homelab's Minecraft update watcher and
 client pack publisher, or its self-hosted `tofu-plan`) stay in that repo.

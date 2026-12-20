@@ -1,0 +1,97 @@
+name: Rust CI
+
+# cargo checks: `fmt --check`, `clippy -D warnings` and `test`, on the whole workspace or one package, plus an
+# optional job that builds and tests on the minimum supported Rust version.
+# The checks show up as `<caller job> / check` and `<caller job> / msrv`.
+
+on:
+    workflow_call:
+        inputs:
+            package:
+                description: "Cargo package to lint and test (`-p`); empty uses the whole workspace"
+                type: string
+                default: ""
+            working-directory:
+                description: "Directory of the Cargo workspace"
+                type: string
+                default: "."
+            toolchain:
+                description: "Rust toolchain for the main job"
+                type: string
+                default: stable
+            msrv:
+                description: "Minimum supported Rust version (for example 1.85.0); empty skips the msrv job"
+                type: string
+                default: ""
+            locked:
+                description: "Pass --locked to cargo so Cargo.lock must be up to date"
+                type: boolean
+                default: true
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: ${{ inputs.working-directory }}
+        env:
+            PACKAGE: ${{ inputs.package }}
+            LOCKED: ${{ inputs.locked }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dtolnay/rust-toolchain@master
+              with:
+                  toolchain: ${{ inputs.toolchain }}
+                  components: rustfmt, clippy
+
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: ${{ inputs.working-directory }}
+
+            - name: Rustfmt
+              run: cargo fmt --all -- --check
+
+            - name: Clippy
+              run: |
+                  scope=(--workspace)
+                  [ -n "$PACKAGE" ] && scope=(-p "$PACKAGE")
+                  flags=()
+                  [ "$LOCKED" = "true" ] && flags+=(--locked)
+                  cargo clippy "${scope[@]}" "${flags[@]}" --all-targets -- -D warnings
+
+            - name: Tests
+              run: |
+                  scope=(--workspace)
+                  [ -n "$PACKAGE" ] && scope=(-p "$PACKAGE")
+                  flags=()
+                  [ "$LOCKED" = "true" ] && flags+=(--locked)
+                  cargo test "${scope[@]}" "${flags[@]}"
+
+    msrv:
+        if: inputs.msrv != ''
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: ${{ inputs.working-directory }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dtolnay/rust-toolchain@master
+              with:
+                  toolchain: ${{ inputs.msrv }}
+
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: ${{ inputs.working-directory }}
+
+            - name: Build and test on the minimum supported Rust version
+              env:
+                  PACKAGE: ${{ inputs.package }}
+              run: |
+                  scope=(--workspace)
+                  [ -n "$PACKAGE" ] && scope=(-p "$PACKAGE")
+                  cargo test "${scope[@]}" --locked
