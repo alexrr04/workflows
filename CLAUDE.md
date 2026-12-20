@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Library of reusable GitHub Actions workflows (`on: workflow_call`) shared by all of alexrr04's repositories.
-Read `README.md` first. The repository is private for now.
+Read `README.md` first. The repository is public: never commit secrets, private hostnames or anything specific to one repo.
 
 ## Rules
 
