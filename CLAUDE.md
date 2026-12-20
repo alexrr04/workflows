@@ -24,6 +24,6 @@ Read `README.md` first. The repository is private for now.
 
 ## Git workflow
 
-- Branches: `main` (released), `develop` (integration), feature branches off `develop`.
-- PRs into `main` may only come from `develop`, `hotfix/*` or `release/*` (enforced in CI).
+- Trunk-based: `main` is the only long-lived branch. Work on a short-lived branch off `main` and open a PR into it.
+- Never push to `main`; the owner reviews and merges.
 - Releases are tags on `main` (`v1.2.3`) plus the moving major tag (`v1`); only the owner creates them.

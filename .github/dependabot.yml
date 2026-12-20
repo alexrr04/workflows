@@ -1,9 +1,8 @@
-# Action version bumps arrive as PRs into develop; merge = approval.
+# Action version bumps arrive as PRs into main; merge = approval.
 version: 2
 updates:
     - package-ecosystem: github-actions
       directory: /
-      target-branch: develop
       open-pull-requests-limit: 3
       schedule:
           interval: weekly

@@ -27,7 +27,7 @@ example `source-branch / check`). Update the required checks in the repo ruleset
 | ---------- | -------------------------------------------------------------------------- |
 | `@v1`      | Latest compatible release of major version 1. **Use this one.**            |
 | `@v1.2.3`  | Exact release, for when a repo must not move.                              |
-| `@develop` | Work in progress. Only for testing a change before it is released.         |
+| `@branch`  | A branch name, only for testing a change before it is released.            |
 
 Compatible changes (new optional input, bug fix) move `v1`. Breaking changes get `v2` and each repo migrates by
 hand. Only the owner creates tags.
@@ -41,5 +41,5 @@ See [`.github/workflows/`](.github/workflows). The table is filled in as workflo
 
 ## Contributing
 
-Follow `CLAUDE.md`: branch off `develop`, one change per PR, never push to `main` or `develop`. Run
+Follow `CLAUDE.md`: branch off `main`, one change per PR, never push to `main`. Run
 `pre-commit install` once and `pre-commit run --all-files` before pushing.

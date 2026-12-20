@@ -2,9 +2,9 @@ name: CI
 
 on:
     pull_request:
-        branches: [main, develop]
+        branches: [main]
     push:
-        branches: [main, develop]
+        branches: [main]
     workflow_dispatch:
 
 permissions:
@@ -23,19 +23,3 @@ jobs:
 
             - name: Workflow lint (actionlint)
               run: uvx --from actionlint-py actionlint
-
-    source-branch:
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        runs-on: ubuntu-latest
-        steps:
-            - name: Only develop, hotfix/* and release/* may target main
-              env:
-                  HEAD_REF: ${{ github.head_ref }}
-              run: |
-                  case "$HEAD_REF" in
-                      develop|hotfix/*|release/*) echo "OK: $HEAD_REF -> main" ;;
-                      *)
-                          echo "::error::PRs into main must come from develop, hotfix/* or release/* (got '$HEAD_REF')"
-                          exit 1
-                          ;;
-                  esac
