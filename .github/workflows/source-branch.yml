@@ -36,6 +36,8 @@ jobs:
               run: |
                   set -f
                   for pattern in $ALLOWED; do
+                      # The pattern is meant to be a glob, so it stays unquoted.
+                      # shellcheck disable=SC2254
                       case "$HEAD_REF" in
                           $pattern)
                               echo "OK: $HEAD_REF -> $TARGET"
