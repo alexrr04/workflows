@@ -30,7 +30,7 @@ example `source-branch / check`). Update the required checks in the repo ruleset
 | `@branch`  | A branch name, only for testing a change before it is released.            |
 
 Compatible changes (new optional input, bug fix) move `v1`. Breaking changes get `v2` and each repo migrates by
-hand. Only the owner creates tags.
+hand. Tags are created by `release.yml` when a PR changes the `VERSION` file; nobody tags by hand.
 
 ## Catalogue
 

@@ -49,9 +49,17 @@ jobs:
         with:
             allowed-sources: "*"
 
+    version-format:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: VERSION is a plain X.Y.Z
+              run: grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' VERSION
+
     lint-test:
         if: always()
-        needs: [yaml-lint, actionlint, opentofu-validate, docker-compose-validate, source-branch]
+        needs: [yaml-lint, actionlint, opentofu-validate, docker-compose-validate, source-branch, version-format]
         runs-on: ubuntu-latest
         steps:
             - name: All checks passed

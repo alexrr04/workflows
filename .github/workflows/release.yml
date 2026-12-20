@@ -1,0 +1,49 @@
+name: Release
+
+# Tags a release whenever VERSION changes on main: creates `vX.Y.Z`, moves the major tag `vX` to the same commit and
+# publishes a GitHub release with generated notes. If `vX.Y.Z` already exists nothing happens, so merging the PR that
+# first adds VERSION (1.0.0, tagged by hand) is a no-op. Not a reusable workflow: it only releases this repo.
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - VERSION
+
+permissions:
+    contents: write
+
+concurrency:
+    group: release
+
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Tag and publish
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  version=$(tr -d '[:space:]' < VERSION)
+                  if ! [[ "$version" =~ ^([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+                      echo "::error::VERSION must look like 1.2.3 (got '$version')"
+                      exit 1
+                  fi
+                  major="v${BASH_REMATCH[1]}"
+                  tag="v$version"
+                  if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+                      echo "Tag $tag already exists, nothing to release"
+                      exit 0
+                  fi
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git tag -a "$tag" -m "$tag"
+                  git tag -f "$major"
+                  git push origin "$tag"
+                  git push --force origin "$major"
+                  gh release create "$tag" --verify-tag --generate-notes --title "$tag"
+                  echo "Released $tag and moved $major"
