@@ -1,0 +1,56 @@
+name: Node CI
+
+# pnpm project checks: install with the frozen lockfile, then run the given commands. The pnpm version comes from
+# the `packageManager` field of package.json unless `pnpm-version` is given.
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            commands:
+                description: "Shell commands to run after install, one per line (for example `pnpm check`)"
+                type: string
+                required: true
+            working-directory:
+                description: "Directory of the pnpm project"
+                type: string
+                default: "."
+            node-version:
+                description: "Node.js version"
+                type: string
+                default: "22"
+            pnpm-version:
+                description: "pnpm version; empty reads `packageManager` from package.json"
+                type: string
+                default: ""
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: ${{ inputs.working-directory }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: ${{ inputs.pnpm-version }}
+                  package_json_file: ${{ inputs.working-directory }}/package.json
+
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ inputs.node-version }}
+                  cache: pnpm
+                  cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Run commands
+              env:
+                  COMMANDS: ${{ inputs.commands }}
+              run: bash -euo pipefail -c "$COMMANDS"

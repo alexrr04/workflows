@@ -1,0 +1,25 @@
+name: REUSE compliance
+
+# Checks that every file has licensing information (REUSE specification) with `reuse lint`.
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            root:
+                description: "Directory to check (`reuse --root`)"
+                type: string
+                default: "."
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: fsfe/reuse-action@v6
+              with:
+                  args: --root ${{ inputs.root }} lint
