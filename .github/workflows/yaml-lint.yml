@@ -1,0 +1,50 @@
+name: YAML lint
+
+# Runs yamllint over a path of the calling repository. It uses the repository's own `.yamllint.yml` (or
+# `.yamllint`) unless `config-file` is given, so each repo keeps its style rules.
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            path:
+                description: "File or directory to lint"
+                type: string
+                default: "."
+            strict:
+                description: "Treat warnings as errors (yamllint --strict)"
+                type: boolean
+                default: true
+            config-file:
+                description: "yamllint config file; empty uses the repository's default discovery"
+                type: string
+                default: ""
+            yamllint-version:
+                description: "Exact yamllint version to install; empty uses the latest"
+                type: string
+                default: ""
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: astral-sh/setup-uv@v7
+
+            - name: yamllint
+              env:
+                  LINT_PATH: ${{ inputs.path }}
+                  STRICT: ${{ inputs.strict }}
+                  CONFIG_FILE: ${{ inputs.config-file }}
+                  VERSION: ${{ inputs.yamllint-version }}
+              run: |
+                  args=()
+                  [ "$STRICT" = "true" ] && args+=(--strict)
+                  [ -n "$CONFIG_FILE" ] && args+=(-c "$CONFIG_FILE")
+                  tool=yamllint
+                  [ -n "$VERSION" ] && tool="yamllint==$VERSION"
+                  uvx "$tool" "${args[@]}" "$LINT_PATH"

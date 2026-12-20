@@ -1,0 +1,47 @@
+name: Source branch
+
+# Gitflow guard: a pull request into the protected branch may only come from an allowed source branch.
+# Call it from a job that only runs for pull requests into that branch, for example:
+#
+#   source-branch:
+#       if: github.event_name == 'pull_request' && github.base_ref == 'main'
+#       uses: alexrr04/workflows/.github/workflows/source-branch.yml@v1
+#
+# The check shows up as `<caller job> / check`.
+
+on:
+    workflow_call:
+        inputs:
+            allowed-sources:
+                description: "Space-separated shell patterns of branch names allowed as the pull request source"
+                type: string
+                default: "develop hotfix/* release/*"
+            target-branch:
+                description: "Name of the protected branch, used only in the error message"
+                type: string
+                default: main
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Only allowed branches may target ${{ inputs.target-branch }}
+              env:
+                  HEAD_REF: ${{ github.head_ref }}
+                  ALLOWED: ${{ inputs.allowed-sources }}
+                  TARGET: ${{ inputs.target-branch }}
+              run: |
+                  set -f
+                  for pattern in $ALLOWED; do
+                      case "$HEAD_REF" in
+                          $pattern)
+                              echo "OK: $HEAD_REF -> $TARGET"
+                              exit 0
+                              ;;
+                      esac
+                  done
+                  echo "::error::PRs into $TARGET must come from: $ALLOWED (got '$HEAD_REF')"
+                  exit 1
