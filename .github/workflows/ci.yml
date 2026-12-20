@@ -1,0 +1,25 @@
+name: CI
+
+on:
+    pull_request:
+        branches: [main]
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    lint-test:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: astral-sh/setup-uv@v7
+
+            - name: YAML lint
+              run: uvx yamllint --strict .
+
+            - name: Workflow lint (actionlint)
+              run: uvx --from actionlint-py actionlint
