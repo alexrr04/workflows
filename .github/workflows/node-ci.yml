@@ -36,12 +36,12 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - uses: pnpm/action-setup@v4
+            - uses: pnpm/action-setup@v6
               with:
                   version: ${{ inputs.pnpm-version }}
                   package_json_file: ${{ inputs.working-directory }}/package.json
 
-            - uses: actions/setup-node@v6
+            - uses: actions/setup-node@v7
               with:
                   node-version: ${{ inputs.node-version }}
                   cache: pnpm
