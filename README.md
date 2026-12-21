@@ -50,6 +50,7 @@ Every workflow documents its inputs in the header comment of its file in
 | `node-ci.yml` | pnpm: frozen install, then your commands | `commands`, `working-directory`, `node-version`, `pnpm-version` | - |
 | `rust-ci.yml` | `fmt`, `clippy -D warnings`, `test`, optional MSRV job | `package`, `working-directory`, `toolchain`, `msrv`, `locked` | - |
 | `markdown-lint.yml` | markdownlint over Markdown files | `globs`, `config` | - |
+| `sync-develop.yml` | Gitflow repos: after a push to `main`, open a PR `main` -> `develop` (skips repos without `develop`) | `source-branch`, `base-branch`, `reviewers` | - |
 | `reuse-compliance.yml` | REUSE licensing check (`reuse lint`) | `root` | - |
 
 Not here on purpose: workflows that only make sense in one repo (for example homelab's Minecraft update watcher and
