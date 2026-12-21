@@ -24,7 +24,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - uses: DavidAnson/markdownlint-cli2-action@v20
+            - uses: DavidAnson/markdownlint-cli2-action@v25
               with:
                   globs: ${{ inputs.globs }}
                   config: ${{ inputs.config }}
