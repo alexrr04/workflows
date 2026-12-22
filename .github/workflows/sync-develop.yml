@@ -1,9 +1,20 @@
 name: Sync develop
 
-# Gitflow helper: after a push to the release branch (main), open a pull request main -> develop so develop gets
-# the merge commits, version bumps and hotfixes that only landed on main. It does nothing when the repository has no
-# develop branch, when develop already contains main, or when such a pull request is already open, so it is safe to
-# adopt in every repo (trunk-based ones just skip).
+# Gitflow helper: after a push to the release branch (main), bring develop up to date with it, so develop gets the
+# merge commits, version bumps and hotfixes that only landed on main. It does nothing when the repository has no
+# develop branch or when develop already contains main, so it is safe to adopt in every repo (trunk-based ones just
+# skip).
+#
+# Two modes, chosen by the optional secret `token`:
+#
+#   - With `token`: merges main into develop with a merge commit and pushes it. When the merge conflicts, nothing is
+#     pushed to develop: the branch `sync/main-into-develop` (a copy of main) is pushed instead and a pull request
+#     from it into develop is opened, with the steps to resolve the conflicts. The token needs contents and
+#     pull-requests write and, if develop is protected by a ruleset that requires pull requests, its user must be
+#     allowed to bypass that ruleset (for example the repository Admin role, bypass mode "pull requests only").
+#     Pushes made with a personal token also run develop's CI.
+#   - Without `token`: only opens a pull request main -> develop (needs the repository setting "Allow GitHub Actions
+#     to create and approve pull requests") and someone merges it by hand with a merge commit (not squash).
 #
 # Call it from a job that runs on push to main:
 #
@@ -18,11 +29,10 @@ name: Sync develop
 #           uses: alexrr04/workflows/.github/workflows/sync-develop.yml@v1
 #           with:
 #               reviewers: alexrr04
+#           secrets:
+#               token: ${{ secrets.SYNC_TOKEN }}
 #
-# The repository setting "Allow GitHub Actions to create and approve pull requests" (Settings -> Actions -> General)
-# must be on. The pull request head is main itself, whose checks already ran on that commit, so the required checks
-# of develop are satisfied without a new run. Merge it with a merge commit (not squash), otherwise develop never
-# contains main's history and the pull request comes back after every push.
+# Whatever the mode, an open sync pull request is never touched again, so nothing resolved by hand is lost.
 
 on:
     workflow_call:
@@ -32,13 +42,17 @@ on:
                 type: string
                 default: main
             base-branch:
-                description: "Branch that receives the pull request"
+                description: "Branch that receives the merge or the pull request"
                 type: string
                 default: develop
             reviewers:
-                description: "Comma-separated GitHub users to request a review from (empty for none)"
+                description: "Comma-separated GitHub users to request a review from on a pull request (empty for none)"
                 type: string
                 default: ""
+        secrets:
+            token:
+                description: "Token allowed to push to the base branch (see the header); without it only a PR is opened"
+                required: false
 
 permissions:
     contents: read
@@ -52,9 +66,16 @@ jobs:
     run:
         runs-on: ubuntu-latest
         steps:
-            - name: Open pull request ${{ inputs.source-branch }} -> ${{ inputs.base-branch }}
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ github.sha }}
+                  fetch-depth: 0
+                  token: ${{ secrets.token || github.token }}
+
+            - name: Sync ${{ inputs.base-branch }} with ${{ inputs.source-branch }}
               env:
-                  GH_TOKEN: ${{ github.token }}
+                  GH_TOKEN: ${{ secrets.token || github.token }}
+                  HAS_TOKEN: ${{ secrets.token != '' }}
                   REPO: ${{ github.repository }}
                   SOURCE: ${{ inputs.source-branch }}
                   BASE: ${{ inputs.base-branch }}
@@ -74,17 +95,57 @@ jobs:
                       exit 0
                   fi
 
-                  open=$(gh pr list --repo "$REPO" --base "$BASE" --head "$SOURCE" --state open \
+                  if [ "$HAS_TOKEN" = "true" ]; then
+                      git config user.name "github-actions[bot]"
+                      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                      git fetch --quiet origin "$BASE" "$SOURCE"
+                      git checkout --quiet -B "$BASE" "origin/$BASE"
+                      if git merge --no-ff -m "Merge $SOURCE into $BASE (automatic sync)" "origin/$SOURCE"; then
+                          git push origin "HEAD:refs/heads/$BASE"
+                          echo "Merged '$SOURCE' into '$BASE' ($ahead commit(s))."
+                          exit 0
+                      fi
+                      git merge --abort
+                      echo "Merging '$SOURCE' into '$BASE' conflicts, opening a pull request to resolve it."
+                      head="sync/$SOURCE-into-$BASE"
+                      kind=conflict
+                  else
+                      head="$SOURCE"
+                      kind=plain
+                  fi
+
+                  open=$(gh pr list --repo "$REPO" --base "$BASE" --head "$head" --state open \
                       --json number --jq length)
                   if [ "$open" -gt 0 ]; then
-                      echo "A pull request $SOURCE -> $BASE is already open, nothing to do."
+                      echo "A pull request $head -> $BASE is already open, nothing to do."
                       exit 0
                   fi
 
-                  args=(--repo "$REPO" --base "$BASE" --head "$SOURCE"
-                      --title "Sync $BASE with $SOURCE"
-                      --body "Automatic sync: '$SOURCE' has $ahead commit(s) that '$BASE' does not have yet. \
-                  Merge with a **merge commit** (not squash) so '$BASE' keeps the history of '$SOURCE'.")
+                  if [ "$kind" = "conflict" ]; then
+                      git push --force origin "origin/$SOURCE:refs/heads/$head"
+                      {
+                          echo "Automatic sync of \`$BASE\` with \`$SOURCE\` failed: the merge has conflicts, so"
+                          echo "nothing was pushed to \`$BASE\`. This branch is a copy of \`$SOURCE\` ($ahead commit(s)"
+                          echo "missing in \`$BASE\`)."
+                          echo
+                          echo "Resolve the conflicts, then merge this pull request with a **merge commit**:"
+                          echo
+                          echo "- On GitHub: press **Resolve conflicts**, fix the files, **Mark as resolved**,"
+                          echo "  **Commit merge**."
+                          echo "- Or locally: \`git fetch && git checkout $head && git merge origin/$BASE\`, fix the"
+                          echo "  files, commit and push."
+                          echo
+                          echo "Only \`$head\` changes; \`$SOURCE\` is never touched."
+                      } > "$RUNNER_TEMP/body.md"
+                  else
+                      {
+                          echo "Automatic sync: \`$SOURCE\` has $ahead commit(s) that \`$BASE\` does not have yet."
+                          echo "Merge with a **merge commit**, not squash, so \`$BASE\` keeps \`$SOURCE\` history."
+                      } > "$RUNNER_TEMP/body.md"
+                  fi
+
+                  args=(--repo "$REPO" --base "$BASE" --head "$head" --title "Sync $BASE with $SOURCE"
+                      --body-file "$RUNNER_TEMP/body.md")
                   if [ -n "$REVIEWERS" ]; then
                       args+=(--reviewer "$REVIEWERS")
                   fi
